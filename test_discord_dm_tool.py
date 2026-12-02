@@ -15,7 +15,7 @@ import unittest
 
 _agent = types.ModuleType("agent")
 _scope = types.ModuleType("agent.secret_scope")
-_scope.get_secret = lambda name, default="": "test-token"
+_scope.get_secret = lambda name, default="": "test-token" if name == "DISCORD_BOT_TOKEN" else default
 _tools = types.ModuleType("tools")
 _registry_mod = types.ModuleType("tools.registry")
 
@@ -190,7 +190,30 @@ class ChannelOverwrites(Base):
         self.assertEqual(out["overwrites"][0]["deny"], ["VIEW_CHANNEL"])
 
 
+class ReplaceOverwrite(Base):
+    def test_set_channel_permission_needs_confirm_and_replaces(self):
+        out = run("set_channel_permission", channel_id=CHAN, target_id="@everyone", allow="SEND_MESSAGES")
+        self.assertIn("confirm=true", out["error"])
+        out = run("set_channel_permission", channel_id=CHAN, target_id="@everyone", allow="SEND_MESSAGES",
+                  confirm="true")
+        self.assertTrue(out["success"])
+        self.assertEqual(self.overwrite(GUILD), {"id": GUILD, "type": 0, "allow": str(SEND), "deny": "0"})
+        self.assertEqual(self.log()[-1]["before_raw"]["deny"], str(VIEW))
+
+    def test_set_channel_permission_never_admin(self):
+        out = run("set_channel_permission", channel_id=CHAN, target_id="300", allow="8", confirm="true")
+        self.assertIn("ADMINISTRATOR", out["error"])
+        self.assertEqual(self.fake.writes(), [])
+
+
 class Roles(Base):
+    def test_content_still_works_as_role_name(self):
+        out = run("create_role", guild_id=GUILD, content="Lecteurs", color="0x3366ff")
+        self.assertEqual(out["role_id"], "999")
+        self.assertEqual(self.fake.writes()[-1][2]["color"], 0x3366FF)
+        run("edit_role", guild_id=GUILD, role_id="300", content="Membres2")
+        self.assertEqual(self.fake.writes()[-1][2], {"name": "Membres2"})
+
     def test_create_role_without_permissions_sends_zero(self):
         out = run("create_role", guild_id=GUILD, name="Lecteurs", color="#3366ff")
         self.assertEqual(out["role_id"], "999")
