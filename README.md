@@ -17,7 +17,7 @@ any other tool.
 
 ## What's included
 
-- **`discord_dm_tool.py`** — the main tool. 37 actions across four tiers:
+- **`discord_dm_tool.py`** — the main tool, 83 actions (channels, roles, warns, emojis, events, AutoMod, slash commands, voice...). The main tiers:
   - **Read/info** (`list_guilds`, `search_members`, `list_channels`, `server_info`,
     `fetch_messages`, `list_online`, `read_dm`, `audit_log`, ...)
   - **Low-risk actions** (`send_dm`, `send_channel_message`, `add_reaction`,
@@ -50,6 +50,7 @@ any other tool.
   - Every change goes to `/opt/data/logs/discord_permissions.jsonl` (override with
     `DISCORD_DM_PERMISSION_LOG`) with the state before it, and the `reason` is sent to the
     server's audit log.
+  - `set_channel_permission` (replace the whole overwrite) takes names too and needs `confirm=true`.
   - `lock_channel` / `unlock_channel` now only touch `SEND_MESSAGES` in the `@everyone`
     overwrite; before, unlocking reset the whole overwrite and could make a hidden channel
     visible.
