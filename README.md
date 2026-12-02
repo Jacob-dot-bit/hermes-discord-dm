@@ -17,7 +17,7 @@ any other tool.
 
 ## What's included
 
-- **`discord_dm_tool.py`** — the main tool. 30 actions across three tiers:
+- **`discord_dm_tool.py`** — the main tool. 37 actions across four tiers:
   - **Read/info** (`list_guilds`, `search_members`, `list_channels`, `server_info`,
     `fetch_messages`, `list_online`, `read_dm`, `audit_log`, ...)
   - **Low-risk actions** (`send_dm`, `send_channel_message`, `add_reaction`,
@@ -32,6 +32,30 @@ any other tool.
     is a deliberate defense against indirect prompt injection: it doesn't rely on
     the model resisting a cleverly-worded message, it puts a hard requirement in
     the way of the action itself.
+
+- **Permissions and roles** (who sees what):
+  - `channel_permissions` shows a channel's overwrites by name (`@everyone`: deny
+    `VIEW_CHANNEL`, ...); `role_info` and `list_permissions` do the same for roles.
+  - `edit_channel_permissions` merges into the existing overwrite of a role, a member or
+    `@everyone`: `allow` / `deny` / `clear` take Discord permission names
+    (`VIEW_CHANNEL,SEND_MESSAGES`), every other bit keeps its state.
+    `delete_channel_permission` removes the whole overwrite (needs `confirm=true`).
+  - `create_role` (no permissions unless asked) and `edit_role` (`permissions` to
+    replace, `add_permissions` / `remove_permissions` to adjust).
+  - Guard rails that don't rely on the model: `ADMINISTRATOR` is never granted, by any
+    action, even with `confirm=true`. Granting a sensitive permission (`MANAGE_*`,
+    `KICK`/`BAN`/`MODERATE_MEMBERS`, `MENTION_EVERYONE`, ...) needs `confirm=true`;
+    removing or denying never does. `add_role` checks the role it hands out the same way,
+    so `create_role` + `add_role` can't be used to get around it.
+  - Every change goes to `/opt/data/logs/discord_permissions.jsonl` (override with
+    `DISCORD_DM_PERMISSION_LOG`) with the state before it, and the `reason` is sent to the
+    server's audit log.
+  - `lock_channel` / `unlock_channel` now only touch `SEND_MESSAGES` in the `@everyone`
+    overwrite; before, unlocking reset the whole overwrite and could make a hidden channel
+    visible.
+
+  The bot's role needs **Manage Roles** (and **Manage Channels** for overwrites), and Discord
+  only lets it edit roles below its own highest role.
 
 - **`discord_presence_daemon.py`** — Discord's REST API has **no endpoint at all**
   for per-member online/idle/dnd status; that only exists on the realtime gateway
@@ -112,6 +136,14 @@ token with the **Server Members** and **Presence** privileged intents enabled
    prompt in a non-interactive gateway container.
 
 5. Restart the container. `list_guilds` from any platform is a good first test.
+
+## Tests
+
+```bash
+python3 -m unittest test_discord_dm_tool.py
+```
+
+The Discord API and the Hermes modules are faked; nothing is sent.
 
 ## License
 
